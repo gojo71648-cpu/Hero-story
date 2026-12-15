@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hero Story</title>
+<style>
+:root{--bg:#0f1020;--card:#1a1c36;--line:#2d3060;--text:#eef0ff;--mute:#9aa0d0;--accent:#7c8cff;--accent2:#ffb86b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px 16px 48px}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:26px;margin:8px 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+label{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
+input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;color:var(--text);cursor:pointer;font:inherit}
+.c[aria-pressed="true"]{border-color:var(--accent2);background:#26244a}
+.c b{display:block;font-size:15px}
+.c span{font-size:13px;color:var(--mute)}
+.go{margin-top:20px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#0f1020;font-size:17px;font-weight:600;cursor:pointer}
+.err{color:#ff8a8a;font-size:14px;min-height:20px;margin-top:8px}
+.story{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:none}
+.story h2{margin:0 0 10px;font-size:20px;color:var(--accent2)}
+.story p{margin:0 0 12px}
+.row{display:flex;gap:10px;margin-top:6px}
+.row button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font:inherit}
+.row button:disabled{opacity:.6;cursor:wait}
+.note{margin-top:28px;font-size:12px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hero Story</h1>
+  <p class="sub">Type your name, pick a hero, get your story, and listen to it.</p>
+
+  <label for="name">Your name</label>
+  <input id="name" maxlength="24" placeholder="e.g. Kapil" autocomplete="off">
+
+  <label>Choose your hero style</label>
+  <div class="cards" id="cards"></div>
+
+  <label for="custom">Or add your own hero title (optional)</label>
+  <input id="custom" maxlength="30" placeholder="e.g. The Midnight Coder">
+
+  <button class="go" id="go">Make my story</button>
+  <div class="err" id="err" role="alert"></div>
+
+  <div class="story" id="story" aria-live="polite">
+    <h2 id="title"></h2>
+    <div id="body"></div>
+    <div class="row">
+      <button id="listen">Listen</button>
+      <button id="again">Another version</button>
+      <button id="copy">Copy</button>
+    </div>
+    <audio id="player" controls style="width:100%;margin-top:12px;display:none"></audio>
+  </div>
+  <p class="note">Voice by ElevenLabs. Chat and voice notes are coming next.</p>
+</div>
+<script>
+var HEROES = [
+  {id:"sorcerer", t:"The Strongest Sorcerer", d:"Calm, cocky, unbeatable", stories:[
+    "The city fell quiet the moment {name} walked in. Every curse in the street felt it: the air got heavy, the shadows backed away. \"Relax,\" said {name} with a grin, \"this will take a minute.\" One snap of the fingers and the whole alley glowed blue. When the light faded, the curses were gone, and {name} was already looking for ramen.",
+    "A new student asked {name} how strong a sorcerer could really get. {name} shrugged, pointed at a mountain, and said, \"Watch.\" The mountain stayed exactly where it was, but the storm clouds above it split in two. \"Strength is not about breaking things,\" {name} said. \"It is about deciding what must never be broken.\"",
+    "Three tricky curses waited in the old school building. {name} entered with hands in pockets. The first curse attacked and missed. The second attacked and missed. The third looked at the first two, looked at {name}, and quietly surrendered. {name} bowed politely and went home early."
+  ]},
+  {id:"captain", t:"The Pirate Captain", d:"Loud, loyal, always hungry", stories:[
+    "The sea was wild, the crew was tired, and the map had a hole burned through the middle. {name} climbed the mast, laughed at the storm, and shouted, \"We sail where the map is missing!\" The crew cheered. By sunrise, a hidden island rose from the fog, shining like gold.",
+    "Captain {name} never left a friend behind, and today that rule was tested. A giant sea beast had swallowed the supply boat. {name} grabbed a rope, jumped straight in, and came back out holding the boat, the supplies, and one very confused fish. \"Dinner!\" said {name}.",
+    "The rival fleet had cannons. {name} had a rubber ball, a loud voice and a very stubborn crew. One bold plan later, the cannons were tangled in sails and the rival captain was asking {name} to join forces. \"Only if you share the snacks,\" said {name}."
+  ]},
+  {id:"ninja", t:"The Shadow Ninja", d:"Quiet, quick, never gives up", stories:[
+    "Nobody ever heard {name} arrive. The guards blinked and the lantern flame bent just a little. By the time they looked up, the scroll was safe in {name}'s hands and the rooftop was empty. Only a single leaf drifted down, spinning slowly in the moonlight.",
+    "Everyone said {name} was too small for the final trial. {name} said nothing, trained at dawn, trained at night, and failed a hundred times. On the hundred and first, the wall fell, the village gasped, and a promise was kept: \"I will never quit.\"",
+    "Under a red moon, {name} faced an enemy who copied every move. So {name} stopped moving. The enemy stopped too, confused. In that one breath of silence, {name} stepped forward and ended the fight with a single, quiet touch."
+  ]},
+  {id:"inventor", t:"The Genius Inventor", d:"Builds the impossible", stories:[
+    "The power went out across the whole district, and only {name} had a plan. From a pile of old wires and one very strange coil, {name} built a glowing machine in twenty minutes. The lights came back, one street at a time, and the crowd cheered a name they would not forget.",
+    "{name} had always dreamed of a suit that could fly. Test one: it fell. Test two: it spun. Test three: it flew straight into a cloud. \"Okay,\" said {name}, laughing in the sky, \"now we are getting somewhere.\"",
+    "A tiny robot followed {name} everywhere, beeping softly. When danger came, the robot stepped in front first. {name} promised to build it something better than a body: a reason. That night the little machine learned to smile."
+  ]}
+];
+
+var chosen = HEROES[0].id;
+var last = {};
+var currentText = "";
+var audioUrl = null;
+
+var cardsEl = document.getElementById("cards");
+HEROES.forEach(function(h){
+  var b = document.createElement("button");
+  b.className = "c"; b.type = "button";
+  b.setAttribute("aria-pressed", h.id === chosen ? "true" : "false");
+  b.innerHTML = "<b></b><span></span>";
+  b.children[0].textContent = h.t;
+  b.children[1].textContent = h.d;
+  b.onclick = function(){
+    chosen = h.id;
+    [].forEach.call(cardsEl.children, function(c){ c.setAttribute("aria-pressed","false"); });
+    b.setAttribute("aria-pressed","true");
+  };
+  cardsEl.appendChild(b);
+});
+
+function resetAudio(){
+  var p = document.getElementById("player");
+  p.pause();
+  p.style.display = "none";
+  p.removeAttribute("src");
+  if(audioUrl){ URL.revokeObjectURL(audioUrl); audioUrl = null; }
+}
+
+function make(){
+  var name = document.getElementById("name").value.trim();
+  var err = document.getElementById("err");
+  if(!name){ err.textContent = "Enter your name first."; return; }
+  err.textContent = "";
+  var h = HEROES.filter(function(x){ return x.id === chosen; })[0];
+  var n = h.stories.length, i = Math.floor(Math.random() * n);
+  if(n > 1 && i === last[h.id]) i = (i + 1) % n;
+  last[h.id] = i;
+  var custom = document.getElementById("custom").value.trim();
+  var title = name + ", " + (custom || h.t);
+  currentText = h.stories[i].replace(/\{name\}/g, name);
+  document.getElementById("title").textContent = title;
+  var body = document.getElementById("body");
+  body.innerHTML = "";
+  var p = document.createElement("p");
+  p.textContent = currentText;
+  body.appendChild(p);
+  resetAudio();
+  var s = document.getElementById("story");
+  s.style.display = "block";
+  s.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+async function listen(){
+  var btn = document.getElementById("listen");
+  var err = document.getElementById("err");
+  if(!currentText) return;
+  err.textContent = "";
+  btn.disabled = true;
+  btn.textContent = "Loading voice...";
+  try{
+    var r = await fetch("/api/speak", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: currentText})
+    });
+    if(!r.ok){
+      var msg = "Voice failed";
+      try{ var j = await r.json(); msg = j.error || msg; }catch(e){}
+      throw new Error(msg);
+    }
+    var blob = await r.blob();
+    resetAudio();
+    audioUrl = URL.createObjectURL(blob);
+    var p = document.getElementById("player");
+    p.src = audioUrl;
+    p.style.display = "block";
+    p.play().catch(function(){});
+  }catch(e){
+    err.textContent = e.message;
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "Listen";
+  }
+}
+
+document.getElementById("go").onclick = make;
+document.getElementById("again").onclick = make;
+document.getElementById("listen").onclick = listen;
+document.getElementById("name").addEventListener("keydown", function(e){ if(e.key === "Enter") make(); });
+document.getElementById("copy").onclick = function(){
+  var btn = this;
+  var t = document.getElementById("title").textContent + "\n\n" + currentText;
+  try{
+    navigator.clipboard.writeText(t).then(function(){
+      btn.textContent = "Copied";
+      setTimeout(function(){ btn.textContent = "Copy"; }, 1500);
+    }, function(){ btn.textContent = "Copy failed"; });
+  }catch(e){ btn.textContent = "Copy failed"; }
+};
+</script>
+</body>
+  </html>
